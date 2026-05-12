@@ -3,379 +3,566 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Interactive Galaxy</title>
+<title>FlowSpace — 智能工作台</title>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { overflow: hidden; background: #000; cursor: crosshair; font-family: 'Segoe UI', sans-serif; }
-canvas { display: block; }
-#info {
-  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
-  color: rgba(255,255,255,0.5); font-size: 14px; letter-spacing: 2px;
-  text-transform: uppercase; pointer-events: none; z-index: 10;
-  transition: opacity 1s; opacity: 1;
+
+:root {
+  --bg: #0a0a0f;
+  --surface: rgba(255,255,255,0.03);
+  --surface-hover: rgba(255,255,255,0.06);
+  --border: rgba(255,255,255,0.06);
+  --text: #e4e4e7;
+  --text-dim: #71717a;
+  --accent: #6366f1;
+  --accent-glow: rgba(99,102,241,0.15);
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 16px;
 }
-#title {
-  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  color: #fff; font-size: 48px; font-weight: 200; letter-spacing: 8px;
-  pointer-events: none; z-index: 10; opacity: 0;
-  animation: fadeInOut 4s ease-in-out 0.5s forwards;
-  text-shadow: 0 0 40px rgba(100,150,255,0.5);
+
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
 }
-@keyframes fadeInOut {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
-  20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
+
+.noise {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0;
 }
-#stats {
-  position: fixed; top: 20px; right: 20px; color: rgba(255,255,255,0.3);
-  font-size: 12px; font-family: monospace; pointer-events: none; z-index: 10;
-  text-align: right; line-height: 1.8;
+
+.glow-orb {
+  position: fixed; width: 600px; height: 600px; border-radius: 50%;
+  filter: blur(120px); opacity: 0.07; pointer-events: none; z-index: 0;
+  animation: orbFloat 20s ease-in-out infinite;
+}
+.glow-orb.purple { background: #6366f1; top: -200px; right: -200px; }
+.glow-orb.blue { background: #0ea5e9; bottom: -200px; left: -200px; animation-delay: -10s; }
+
+@keyframes orbFloat {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-40px, 40px); }
+}
+
+.app { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+.header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 0 32px; border-bottom: 1px solid var(--border); margin-bottom: 32px;
+}
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon {
+  width: 40px; height: 40px; background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-size: 20px; box-shadow: 0 0 20px rgba(99,102,241,0.3);
+}
+.logo-text { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+.logo-text span { color: var(--text-dim); font-weight: 400; font-size: 14px; margin-left: 8px; }
+.header-right { display: flex; align-items: center; gap: 16px; }
+.clock { font-size: 32px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.date-label { font-size: 13px; color: var(--text-dim); text-align: right; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+.grid .full-width { grid-column: 1 / -1; }
+.grid .two-col { grid-column: span 2; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px;
+  transition: all 0.3s ease; position: relative; overflow: hidden;
+}
+.card:hover { background: var(--surface-hover); border-color: rgba(255,255,255,0.1); }
+.card-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 20px;
+}
+.card-title { font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); }
+.card-badge {
+  font-size: 11px; padding: 4px 10px; border-radius: 20px;
+  background: var(--accent-glow); color: var(--accent); font-weight: 500;
+}
+
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px; transition: all 0.3s;
+}
+.stat-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.1); }
+.stat-label { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.stat-value { font-size: 36px; font-weight: 700; letter-spacing: -2px; }
+.stat-change { font-size: 12px; margin-top: 4px; }
+.stat-change.up { color: var(--green); }
+.stat-change.down { color: var(--red); }
+
+.pomo-display { text-align: center; padding: 20px 0; }
+.pomo-time { font-size: 72px; font-weight: 200; font-variant-numeric: tabular-nums; letter-spacing: -3px; }
+.pomo-label { color: var(--text-dim); font-size: 13px; margin-top: 4px; text-transform: uppercase; letter-spacing: 2px; }
+.pomo-controls { display: flex; justify-content: center; gap: 12px; margin-top: 20px; }
+.pomo-ring {
+  width: 200px; height: 200px; margin: 0 auto; position: relative;
+}
+.pomo-ring svg { transform: rotate(-90deg); }
+.pomo-ring circle { fill: none; stroke-width: 3; stroke-linecap: round; }
+.pomo-ring .bg { stroke: rgba(255,255,255,0.05); }
+.pomo-ring .progress { stroke: var(--accent); transition: stroke-dashoffset 1s linear; }
+.pomo-ring .time-inside {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.btn {
+  padding: 10px 20px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); cursor: pointer;
+  font-size: 13px; font-weight: 500; transition: all 0.2s; font-family: inherit;
+}
+.btn:hover { background: var(--surface-hover); border-color: rgba(255,255,255,0.15); }
+.btn-primary {
+  background: var(--accent); border-color: var(--accent); color: #fff;
+  box-shadow: 0 0 20px rgba(99,102,241,0.2);
+}
+.btn-primary:hover { background: #5558e6; }
+.btn-sm { padding: 6px 14px; font-size: 12px; border-radius: 8px; }
+
+.task-list { display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto; }
+.task-list::-webkit-scrollbar { width: 4px; }
+.task-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+.task-item {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  background: rgba(255,255,255,0.02); border-radius: 10px;
+  transition: all 0.2s; cursor: pointer;
+}
+.task-item:hover { background: rgba(255,255,255,0.05); }
+.task-item.done { opacity: 0.4; }
+.task-item.done .task-text { text-decoration: line-through; }
+.task-check {
+  width: 20px; height: 20px; border-radius: 6px; border: 2px solid rgba(255,255,255,0.15);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  transition: all 0.2s; font-size: 11px;
+}
+.task-item.done .task-check { background: var(--accent); border-color: var(--accent); }
+.task-text { flex: 1; font-size: 14px; }
+.task-priority { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.task-priority.high { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,0.4); }
+.task-priority.medium { background: var(--orange); }
+.task-priority.low { background: var(--green); }
+.task-delete {
+  opacity: 0; font-size: 14px; color: var(--text-dim); cursor: pointer; transition: all 0.2s;
+  background: none; border: none; padding: 4px;
+}
+.task-item:hover .task-delete { opacity: 1; }
+.task-delete:hover { color: var(--red); }
+.task-input-row { display: flex; gap: 8px; margin-top: 12px; }
+.task-input {
+  flex: 1; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+  background: rgba(255,255,255,0.02); color: var(--text); font-size: 14px;
+  font-family: inherit; outline: none; transition: border-color 0.2s;
+}
+.task-input:focus { border-color: var(--accent); }
+.task-input::placeholder { color: var(--text-dim); }
+select.task-input { width: auto; min-width: 80px; cursor: pointer; appearance: none; padding-right: 12px; }
+
+.note-area {
+  width: 100%; min-height: 200px; padding: 16px; border-radius: 10px;
+  border: 1px solid var(--border); background: rgba(255,255,255,0.02);
+  color: var(--text); font-size: 14px; font-family: inherit; outline: none;
+  resize: vertical; line-height: 1.7; transition: border-color 0.2s;
+}
+.note-area:focus { border-color: var(--accent); }
+.note-area::placeholder { color: var(--text-dim); }
+.note-stats { display: flex; gap: 16px; margin-top: 8px; }
+.note-stat { font-size: 12px; color: var(--text-dim); }
+
+.chart-container { height: 200px; display: flex; align-items: flex-end; gap: 8px; padding-top: 20px; }
+.chart-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.chart-bar {
+  width: 100%; border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, var(--accent), rgba(99,102,241,0.3));
+  transition: height 1s ease; position: relative;
+}
+.chart-bar:hover { background: linear-gradient(180deg, #818cf8, rgba(99,102,241,0.5)); }
+.chart-bar-label { font-size: 11px; color: var(--text-dim); }
+.chart-bar-value {
+  position: absolute; top: -20px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; color: var(--text-dim); white-space: nowrap;
+}
+
+.habit-grid { display: flex; flex-direction: column; gap: 12px; }
+.habit-row { display: flex; align-items: center; gap: 12px; }
+.habit-name { width: 80px; font-size: 13px; color: var(--text-dim); text-align: right; }
+.habit-dots { display: flex; gap: 4px; flex: 1; }
+.habit-dot {
+  width: 28px; height: 28px; border-radius: 6px; background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border); cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; font-size: 10px;
+}
+.habit-dot:hover { border-color: rgba(255,255,255,0.15); }
+.habit-dot.active { background: var(--accent); border-color: var(--accent); }
+.habit-dot.active.green { background: var(--green); border-color: var(--green); }
+.habit-dot.active.orange { background: var(--orange); border-color: var(--orange); }
+.habit-streak { font-size: 13px; color: var(--text-dim); width: 60px; text-align: center; }
+
+.quote-text { font-size: 18px; font-weight: 300; line-height: 1.6; font-style: italic; color: rgba(255,255,255,0.8); }
+.quote-author { font-size: 13px; color: var(--text-dim); margin-top: 12px; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in { animation: fadeIn 0.6s ease forwards; }
+.delay-1 { animation-delay: 0.1s; opacity: 0; }
+.delay-2 { animation-delay: 0.2s; opacity: 0; }
+.delay-3 { animation-delay: 0.3s; opacity: 0; }
+.delay-4 { animation-delay: 0.4s; opacity: 0; }
+.delay-5 { animation-delay: 0.5s; opacity: 0; }
+
+@media (max-width: 1024px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+  .grid .two-col { grid-column: span 2; }
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 640px) {
+  .grid { grid-template-columns: 1fr; }
+  .grid .two-col { grid-column: span 1; }
+  .stats-row { grid-template-columns: 1fr 1fr; }
+  .header { flex-direction: column; gap: 16px; align-items: flex-start; }
 }
 </style>
 </head>
 <body>
-<div id="title">UNIVERSE</div>
-<div id="info">移动鼠标探索 · 点击创造星辰 · 滚轮缩放</div>
-<div id="stats"></div>
-<canvas id="canvas"></canvas>
+<div class="noise"></div>
+<div class="glow-orb purple"></div>
+<div class="glow-orb blue"></div>
+
+<div class="app">
+  <header class="header fade-in">
+    <div class="logo">
+      <div class="logo-icon">&#9878;</div>
+      <div class="logo-text">FlowSpace <span>智能工作台 v1.0</span></div>
+    </div>
+    <div class="header-right">
+      <div>
+        <div class="clock" id="clock">00:00:00</div>
+        <div class="date-label" id="dateLabel"></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="stats-row fade-in delay-1" style="margin-bottom: 20px;">
+    <div class="stat-card">
+      <div class="stat-label">今日专注</div>
+      <div class="stat-value" id="focusTotal">0<span style="font-size:16px;font-weight:400;color:var(--text-dim)"> min</span></div>
+      <div class="stat-change up" id="focusChange">&#9650; 比昨日 +15%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">完成任务</div>
+      <div class="stat-value" id="tasksDone">0<span style="font-size:16px;font-weight:400;color:var(--text-dim)"> / <span id="tasksTotal">0</span></span></div>
+      <div class="stat-change up">&#9650; 效率提升中</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">连续打卡</div>
+      <div class="stat-value" id="streakCount">0<span style="font-size:16px;font-weight:400;color:var(--text-dim)"> 天</span></div>
+      <div class="stat-change up">&#9650; 保持势头</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">本周效率</div>
+      <div class="stat-value">92<span style="font-size:16px;font-weight:400;color:var(--text-dim)">%</span></div>
+      <div class="stat-change up">&#9650; 超过 87% 用户</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card fade-in delay-2">
+      <div class="card-header">
+        <div class="card-title">&#9201; 番茄钟</div>
+        <div class="card-badge" id="pomoBadge">专注模式</div>
+      </div>
+      <div class="pomo-display">
+        <div class="pomo-ring">
+          <svg width="200" height="200" viewBox="0 0 200 200">
+            <circle class="bg" cx="100" cy="100" r="90" />
+            <circle class="progress" id="pomoRing" cx="100" cy="100" r="90"
+              stroke-dasharray="565.48" stroke-dashoffset="0" />
+          </svg>
+          <div class="time-inside">
+            <div class="pomo-time" id="pomoTime">25:00</div>
+            <div class="pomo-label" id="pomoLabel">准备开始</div>
+          </div>
+        </div>
+      </div>
+      <div class="pomo-controls">
+        <button class="btn btn-primary" id="pomoStart" onclick="togglePomo()">开始专注</button>
+        <button class="btn" onclick="resetPomo()">重置</button>
+        <button class="btn" onclick="switchPomoMode()">切换模式</button>
+      </div>
+    </div>
+
+    <div class="card two-col fade-in delay-3">
+      <div class="card-header">
+        <div class="card-title">&#9745; 任务清单</div>
+        <div class="card-badge" id="taskBadge">0 待完成</div>
+      </div>
+      <div class="task-list" id="taskList"></div>
+      <div class="task-input-row">
+        <input class="task-input" id="taskInput" placeholder="添加新任务..." onkeydown="if(event.key==='Enter')addTask()">
+        <select class="task-input" id="taskPriority">
+          <option value="high">紧急</option>
+          <option value="medium" selected>一般</option>
+          <option value="low">轻松</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="addTask()">添加</button>
+      </div>
+    </div>
+
+    <div class="card two-col fade-in delay-4">
+      <div class="card-header">
+        <div class="card-title">&#128200; 本周专注趋势</div>
+        <div class="card-badge">本周数据</div>
+      </div>
+      <div class="chart-container" id="chart"></div>
+    </div>
+
+    <div class="card fade-in delay-5">
+      <div class="card-header">
+        <div class="card-title">&#127793; 习惯追踪</div>
+        <div class="card-badge">本周</div>
+      </div>
+      <div class="habit-grid" id="habitGrid"></div>
+    </div>
+
+    <div class="card fade-in delay-4">
+      <div class="card-header">
+        <div class="card-title">&#128221; 快速笔记</div>
+        <div class="card-badge" id="noteSaved" style="opacity:0">已保存</div>
+      </div>
+      <textarea class="note-area" id="noteArea" placeholder="写下你的想法..." oninput="saveNotes()"></textarea>
+      <div class="note-stats">
+        <div class="note-stat" id="noteChars">0 字符</div>
+        <div class="note-stat" id="noteWords">0 词</div>
+      </div>
+    </div>
+
+    <div class="card fade-in delay-5">
+      <div class="card-header">
+        <div class="card-title">&#128161; 每日灵感</div>
+        <button class="btn btn-sm" onclick="newQuote()">换一条</button>
+      </div>
+      <div class="quote-text" id="quoteText"></div>
+      <div class="quote-author" id="quoteAuthor"></div>
+    </div>
+  </div>
+
+  <div style="text-align:center; padding:40px 0 20px; color:var(--text-dim); font-size:12px;">
+    Built with Vibe Coding &mdash; FlowSpace &copy; 2026
+  </div>
+</div>
+
 <script>
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-const stats = document.getElementById('stats');
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('zh-CN', { hour12: false });
+  const opts = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+  document.getElementById('dateLabel').textContent = now.toLocaleDateString('zh-CN', opts);
+}
+setInterval(updateClock, 1000);
+updateClock();
 
-let W, H;
-function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
-resize();
-window.addEventListener('resize', resize);
+let pomoSeconds = 25 * 60;
+let pomoTotal = 25 * 60;
+let pomoRunning = false;
+let pomoInterval = null;
+let pomoMode = 'focus';
+let totalFocusMin = parseInt(localStorage.getItem('fs_focus') || '0');
+document.getElementById('focusTotal').innerHTML = totalFocusMin + '<span style="font-size:16px;font-weight:400;color:var(--text-dim)"> min</span>';
 
-let mouseX = W / 2, mouseY = H / 2;
-let targetX = W / 2, targetY = H / 2;
-let zoom = 1, targetZoom = 1;
-let time = 0;
-let totalParticlesCreated = 0;
-
-const palettes = [
-  [[100, 150, 255], [150, 100, 255], [80, 200, 255]],
-  [[255, 100, 150], [255, 150, 100], [255, 80, 200]],
-  [[100, 255, 150], [150, 255, 100], [80, 255, 200]],
-  [[255, 200, 80], [255, 150, 50], [255, 100, 30]],
-];
-let currentPalette = 0;
-
-class Particle {
-  constructor(x, y, opts = {}) {
-    this.x = x || Math.random() * W;
-    this.y = y || Math.random() * H;
-    this.originX = this.x;
-    this.originY = this.y;
-    this.size = opts.size || Math.random() * 2.5 + 0.5;
-    this.baseSize = this.size;
-    const pal = palettes[currentPalette];
-    const c = opts.color || pal[Math.floor(Math.random() * pal.length)];
-    this.r = c[0]; this.g = c[1]; this.b = c[2];
-    this.alpha = Math.random() * 0.8 + 0.2;
-    this.baseAlpha = this.alpha;
-    this.vx = opts.vx || (Math.random() - 0.5) * 0.3;
-    this.vy = opts.vy || (Math.random() - 0.5) * 0.3;
-    this.angle = Math.random() * Math.PI * 2;
-    this.angularSpeed = (Math.random() - 0.5) * 0.002;
-    this.orbitRadius = opts.orbitRadius || Math.random() * 200 + 50;
-    this.pulseSpeed = Math.random() * 0.02 + 0.01;
-    this.pulseOffset = Math.random() * Math.PI * 2;
-    this.life = opts.life || Infinity;
-    this.maxLife = this.life;
-    this.type = opts.type || 'star';
-    totalParticlesCreated++;
-  }
-
-  update(mx, my) {
-    this.angle += this.angularSpeed;
-
-    if (this.type === 'star') {
-      const dx = mx - this.x;
-      const dy = my - this.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const force = Math.min(50 / (dist + 1), 2);
-      this.vx += dx / dist * force * 0.01;
-      this.vy += dy / dist * force * 0.01;
-      this.vx *= 0.98;
-      this.vy *= 0.98;
-      this.x += this.vx + Math.sin(this.angle) * 0.3;
-      this.y += this.vy + Math.cos(this.angle) * 0.3;
-      this.size = this.baseSize * (1 + 0.3 * Math.sin(time * this.pulseSpeed + this.pulseOffset));
-      this.alpha = this.baseAlpha * (0.7 + 0.3 * Math.sin(time * this.pulseSpeed * 1.5 + this.pulseOffset));
-    } else if (this.type === 'explosion') {
-      this.x += this.vx;
-      this.y += this.vy;
-      this.vx *= 0.97;
-      this.vy *= 0.97;
-      this.life--;
-      const lifeRatio = this.life / this.maxLife;
-      this.alpha = this.baseAlpha * lifeRatio;
-      this.size = this.baseSize * (1 + (1 - lifeRatio) * 2);
-    } else if (this.type === 'trail') {
-      this.life--;
-      this.alpha = this.baseAlpha * (this.life / this.maxLife);
-      this.size = this.baseSize * (this.life / this.maxLife);
-      this.x += this.vx;
-      this.y += this.vy;
-    }
-  }
-
-  draw() {
-    if (this.alpha <= 0.01) return;
-    ctx.beginPath();
-    const glow = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 4);
-    glow.addColorStop(0, `rgba(${this.r},${this.g},${this.b},${this.alpha})`);
-    glow.addColorStop(0.3, `rgba(${this.r},${this.g},${this.b},${this.alpha * 0.4})`);
-    glow.addColorStop(1, `rgba(${this.r},${this.g},${this.b},0)`);
-    ctx.fillStyle = glow;
-    ctx.arc(this.x, this.y, this.size * 4, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.fillStyle = `rgba(255,255,255,${this.alpha * 0.8})`;
-    ctx.arc(this.x, this.y, this.size * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
+function updatePomoDisplay() {
+  const m = Math.floor(pomoSeconds / 60).toString().padStart(2, '0');
+  const s = (pomoSeconds % 60).toString().padStart(2, '0');
+  document.getElementById('pomoTime').textContent = m + ':' + s;
+  const circumference = 2 * Math.PI * 90;
+  const offset = circumference * (1 - pomoSeconds / pomoTotal);
+  document.getElementById('pomoRing').style.strokeDashoffset = offset;
 }
 
-class Nebula {
-  constructor() {
-    this.x = Math.random() * W;
-    this.y = Math.random() * H;
-    this.radius = Math.random() * 300 + 150;
-    const pal = palettes[currentPalette];
-    const c = pal[Math.floor(Math.random() * pal.length)];
-    this.r = c[0]; this.g = c[1]; this.b = c[2];
-    this.alpha = Math.random() * 0.03 + 0.01;
-    this.drift = { x: (Math.random() - 0.5) * 0.1, y: (Math.random() - 0.5) * 0.1 };
-  }
-
-  update() {
-    this.x += this.drift.x;
-    this.y += this.drift.y;
-    if (this.x < -this.radius) this.x = W + this.radius;
-    if (this.x > W + this.radius) this.x = -this.radius;
-    if (this.y < -this.radius) this.y = H + this.radius;
-    if (this.y > H + this.radius) this.y = -this.radius;
-  }
-
-  draw() {
-    const glow = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.radius);
-    glow.addColorStop(0, `rgba(${this.r},${this.g},${this.b},${this.alpha * (1 + 0.3 * Math.sin(time * 0.005))})`);
-    glow.addColorStop(0.5, `rgba(${this.r},${this.g},${this.b},${this.alpha * 0.3})`);
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-class ShootingStar {
-  constructor() {
-    this.reset();
-  }
-
-  reset() {
-    this.x = Math.random() * W;
-    this.y = Math.random() * H * 0.3;
-    const angle = Math.random() * 0.5 + 0.3;
-    const speed = Math.random() * 8 + 6;
-    this.vx = Math.cos(angle) * speed;
-    this.vy = Math.sin(angle) * speed;
-    this.life = Math.random() * 40 + 20;
-    this.maxLife = this.life;
-    this.trail = [];
-    this.active = true;
-  }
-
-  update() {
-    if (!this.active) {
-      if (Math.random() < 0.002) this.reset();
-      return;
-    }
-    this.trail.push({ x: this.x, y: this.y, alpha: 1 });
-    this.x += this.vx;
-    this.y += this.vy;
-    this.life--;
-    if (this.life <= 0 || this.x > W || this.y > H) this.active = false;
-    this.trail = this.trail.filter(t => {
-      t.alpha -= 0.05;
-      return t.alpha > 0;
-    });
-  }
-
-  draw() {
-    if (!this.active && this.trail.length === 0) return;
-    for (let i = 0; i < this.trail.length; i++) {
-      const t = this.trail[i];
-      ctx.beginPath();
-      ctx.fillStyle = `rgba(255,255,255,${t.alpha * 0.6})`;
-      ctx.arc(t.x, t.y, 1.5 * t.alpha, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (this.active) {
-      const lifeRatio = this.life / this.maxLife;
-      ctx.beginPath();
-      const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, 8);
-      g.addColorStop(0, `rgba(255,255,255,${lifeRatio})`);
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.arc(this.x, this.y, 8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
-let particles = [];
-let nebulae = [];
-let shootingStars = [];
-let connections = [];
-
-for (let i = 0; i < 500; i++) particles.push(new Particle());
-for (let i = 0; i < 6; i++) nebulae.push(new Nebula());
-for (let i = 0; i < 3; i++) shootingStars.push(new ShootingStar());
-
-function createExplosion(x, y, count = 50) {
-  currentPalette = (currentPalette + 1) % palettes.length;
-  const pal = palettes[currentPalette];
-  for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.3;
-    const speed = Math.random() * 5 + 2;
-    const color = pal[Math.floor(Math.random() * pal.length)];
-    particles.push(new Particle(x, y, {
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      size: Math.random() * 3 + 1,
-      color: color,
-      life: Math.random() * 80 + 40,
-      type: 'explosion'
-    }));
-  }
-  for (let i = 0; i < 20; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const speed = Math.random() * 2 + 0.5;
-    particles.push(new Particle(x, y, {
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      size: Math.random() * 1.5 + 0.5,
-      color: [255, 255, 255],
-      life: Math.random() * 30 + 20,
-      type: 'trail'
-    }));
-  }
-}
-
-let lastTrailTime = 0;
-canvas.addEventListener('mousemove', (e) => {
-  targetX = e.clientX;
-  targetY = e.clientY;
-  if (time - lastTrailTime > 3) {
-    const pal = palettes[currentPalette];
-    const color = pal[Math.floor(Math.random() * pal.length)];
-    particles.push(new Particle(e.clientX, e.clientY, {
-      size: Math.random() * 1.5 + 0.5,
-      color: color,
-      life: 40,
-      type: 'trail',
-      vx: (Math.random() - 0.5) * 0.5,
-      vy: (Math.random() - 0.5) * 0.5
-    }));
-    lastTrailTime = time;
-  }
-});
-
-canvas.addEventListener('click', (e) => {
-  createExplosion(e.clientX, e.clientY);
-});
-
-canvas.addEventListener('wheel', (e) => {
-  targetZoom += e.deltaY > 0 ? -0.1 : 0.1;
-  targetZoom = Math.max(0.3, Math.min(3, targetZoom));
-  e.preventDefault();
-}, { passive: false });
-
-let spaceHeld = false;
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && !spaceHeld) {
-    spaceHeld = true;
-    for (let i = 0; i < 5; i++) {
-      createExplosion(Math.random() * W, Math.random() * H, 30);
-    }
-  }
-  if (e.code === 'KeyC') {
-    currentPalette = (currentPalette + 1) % palettes.length;
-  }
-});
-window.addEventListener('keyup', (e) => {
-  if (e.code === 'Space') spaceHeld = false;
-});
-
-function drawConnections() {
-  const nearby = particles.filter(p => p.type === 'star').slice(0, 200);
-  for (let i = 0; i < nearby.length; i++) {
-    for (let j = i + 1; j < nearby.length; j++) {
-      const dx = nearby[i].x - nearby[j].x;
-      const dy = nearby[i].y - nearby[j].y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 120) {
-        const alpha = (1 - dist / 120) * 0.15;
-        ctx.beginPath();
-        ctx.strokeStyle = `rgba(${nearby[i].r},${nearby[i].g},${nearby[i].b},${alpha})`;
-        ctx.lineWidth = 0.5;
-        ctx.moveTo(nearby[i].x, nearby[i].y);
-        ctx.lineTo(nearby[j].x, nearby[j].y);
-        ctx.stroke();
+function togglePomo() {
+  if (pomoRunning) {
+    clearInterval(pomoInterval);
+    pomoRunning = false;
+    document.getElementById('pomoStart').textContent = '继续';
+    document.getElementById('pomoLabel').textContent = '已暂停';
+  } else {
+    pomoRunning = true;
+    document.getElementById('pomoStart').textContent = '暂停';
+    document.getElementById('pomoLabel').textContent = pomoMode === 'focus' ? '专注中...' : '休息中...';
+    pomoInterval = setInterval(() => {
+      pomoSeconds--;
+      if (pomoSeconds <= 0) {
+        clearInterval(pomoInterval);
+        pomoRunning = false;
+        if (pomoMode === 'focus') {
+          totalFocusMin += Math.round(pomoTotal / 60);
+          localStorage.setItem('fs_focus', totalFocusMin);
+          document.getElementById('focusTotal').innerHTML = totalFocusMin + '<span style="font-size:16px;font-weight:400;color:var(--text-dim)"> min</span>';
+        }
+        document.getElementById('pomoLabel').textContent = '完成！';
+        document.getElementById('pomoStart').textContent = '开始专注';
+        pomoSeconds = pomoTotal;
       }
-    }
+      updatePomoDisplay();
+    }, 1000);
   }
 }
 
-function animate() {
-  time++;
-  mouseX += (targetX - mouseX) * 0.05;
-  mouseY += (targetY - mouseY) * 0.05;
-  zoom += (targetZoom - zoom) * 0.05;
-
-  ctx.fillStyle = `rgba(0, 0, 5, 0.15)`;
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.save();
-  ctx.translate(W / 2, H / 2);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-W / 2, -H / 2);
-
-  nebulae.forEach(n => { n.update(); n.draw(); });
-  drawConnections();
-  particles.forEach(p => { p.update(mouseX, mouseY); p.draw(); });
-  shootingStars.forEach(s => { s.update(); s.draw(); });
-
-  ctx.restore();
-
-  particles = particles.filter(p => p.life > 0);
-
-  if (particles.filter(p => p.type === 'star').length < 400) {
-    particles.push(new Particle());
-  }
-
-  stats.innerHTML = `
-    PARTICLES: ${particles.length}<br>
-    CREATED: ${totalParticlesCreated}<br>
-    PALETTE: ${currentPalette + 1}/${palettes.length}<br>
-    ZOOM: ${zoom.toFixed(1)}x
-  `;
-
-  requestAnimationFrame(animate);
+function resetPomo() {
+  clearInterval(pomoInterval);
+  pomoRunning = false;
+  pomoSeconds = pomoTotal;
+  updatePomoDisplay();
+  document.getElementById('pomoStart').textContent = '开始专注';
+  document.getElementById('pomoLabel').textContent = '准备开始';
 }
 
-animate();
+function switchPomoMode() {
+  clearInterval(pomoInterval);
+  pomoRunning = false;
+  if (pomoMode === 'focus') { pomoMode = 'short'; pomoTotal = 5 * 60; document.getElementById('pomoBadge').textContent = '短休息'; }
+  else if (pomoMode === 'short') { pomoMode = 'long'; pomoTotal = 15 * 60; document.getElementById('pomoBadge').textContent = '长休息'; }
+  else { pomoMode = 'focus'; pomoTotal = 25 * 60; document.getElementById('pomoBadge').textContent = '专注模式'; }
+  pomoSeconds = pomoTotal;
+  updatePomoDisplay();
+  document.getElementById('pomoStart').textContent = '开始';
+  document.getElementById('pomoLabel').textContent = '准备开始';
+}
+updatePomoDisplay();
 
-setTimeout(() => {
-  document.getElementById('info').style.opacity = '0.3';
-}, 6000);
+let tasks = JSON.parse(localStorage.getItem('fs_tasks') || '[]');
+
+function renderTasks() {
+  const list = document.getElementById('taskList');
+  const pending = tasks.filter(t => !t.done);
+  const done = tasks.filter(t => t.done);
+  const sorted = [...pending, ...done];
+  list.innerHTML = sorted.map((t) => {
+    const idx = tasks.indexOf(t);
+    return '<div class="task-item ' + (t.done ? 'done' : '') + '" onclick="toggleTask(' + idx + ')">' +
+      '<div class="task-check">' + (t.done ? '&#10003;' : '') + '</div>' +
+      '<div class="task-text">' + escHtml(t.text) + '</div>' +
+      '<div class="task-priority ' + t.priority + '"></div>' +
+      '<button class="task-delete" onclick="event.stopPropagation();deleteTask(' + idx + ')">&#10005;</button>' +
+    '</div>';
+  }).join('');
+  document.getElementById('taskBadge').textContent = pending.length + ' 待完成';
+  document.getElementById('tasksDone').innerHTML = done.length + '<span style="font-size:16px;font-weight:400;color:var(--text-dim)"> / <span>' + tasks.length + '</span></span>';
+}
+
+function addTask() {
+  const input = document.getElementById('taskInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const priority = document.getElementById('taskPriority').value;
+  tasks.push({ text: text, priority: priority, done: false, created: Date.now() });
+  input.value = '';
+  renderTasks();
+  localStorage.setItem('fs_tasks', JSON.stringify(tasks));
+}
+
+function toggleTask(i) { tasks[i].done = !tasks[i].done; renderTasks(); localStorage.setItem('fs_tasks', JSON.stringify(tasks)); }
+function deleteTask(i) { tasks.splice(i, 1); renderTasks(); localStorage.setItem('fs_tasks', JSON.stringify(tasks)); }
+function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+renderTasks();
+
+function renderChart() {
+  const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  const data = JSON.parse(localStorage.getItem('fs_chart') || 'null') ||
+    days.map(() => Math.floor(Math.random() * 120 + 30));
+  localStorage.setItem('fs_chart', JSON.stringify(data));
+  const max = Math.max(...data);
+  document.getElementById('chart').innerHTML = data.map((v, i) =>
+    '<div class="chart-bar-wrap">' +
+      '<div class="chart-bar" style="height:' + ((v / max) * 160) + 'px">' +
+        '<div class="chart-bar-value">' + v + 'min</div>' +
+      '</div>' +
+      '<div class="chart-bar-label">' + days[i] + '</div>' +
+    '</div>'
+  ).join('');
+}
+renderChart();
+
+const habitConfig = [
+  { name: '运动', color: 'green', key: 'h_exercise' },
+  { name: '阅读', color: '', key: 'h_read' },
+  { name: '冥想', color: 'orange', key: 'h_meditate' },
+  { name: '早起', color: 'green', key: 'h_earlyrise' },
+];
+const dayLabels = ['一', '二', '三', '四', '五', '六', '日'];
+
+function renderHabits() {
+  const grid = document.getElementById('habitGrid');
+  let maxStreak = 0;
+  grid.innerHTML = habitConfig.map(function(h) {
+    const data = JSON.parse(localStorage.getItem('fs_' + h.key) || '[false,false,false,false,false,false,false]');
+    const streak = data.filter(Boolean).length;
+    if (streak > maxStreak) maxStreak = streak;
+    return '<div class="habit-row">' +
+      '<div class="habit-name">' + h.name + '</div>' +
+      '<div class="habit-dots">' +
+        data.map(function(active, i) {
+          return '<div class="habit-dot ' + (active ? 'active' : '') + ' ' + h.color + '" onclick="toggleHabit(\'' + h.key + '\',' + i + ')" title="周' + dayLabels[i] + '">' + dayLabels[i] + '</div>';
+        }).join('') +
+      '</div>' +
+      '<div class="habit-streak">' + streak + '/7</div>' +
+    '</div>';
+  }).join('');
+  document.getElementById('streakCount').innerHTML = maxStreak + '<span style="font-size:16px;font-weight:400;color:var(--text-dim)"> 天</span>';
+}
+
+function toggleHabit(key, idx) {
+  const data = JSON.parse(localStorage.getItem('fs_' + key) || '[false,false,false,false,false,false,false]');
+  data[idx] = !data[idx];
+  localStorage.setItem('fs_' + key, JSON.stringify(data));
+  renderHabits();
+}
+renderHabits();
+
+document.getElementById('noteArea').value = localStorage.getItem('fs_notes') || '';
+updateNoteStats();
+
+function saveNotes() {
+  localStorage.setItem('fs_notes', document.getElementById('noteArea').value);
+  updateNoteStats();
+  const badge = document.getElementById('noteSaved');
+  badge.style.opacity = '1';
+  setTimeout(function() { badge.style.opacity = '0'; }, 1500);
+}
+
+function updateNoteStats() {
+  const text = document.getElementById('noteArea').value;
+  document.getElementById('noteChars').textContent = text.length + ' 字符';
+  document.getElementById('noteWords').textContent = (text.trim() ? text.trim().split(/\s+/).length : 0) + ' 词';
+}
+
+const quotes = [
+  { text: '最好的投资就是投资自己。', author: '沃伦·巴菲特' },
+  { text: '不要等待完美的时机，而要让时机变得完美。', author: '乔治·巴顿' },
+  { text: '成功不是终点，失败不是致命的，继续前进的勇气才是最重要的。', author: '温斯顿·丘吉尔' },
+  { text: '你的时间有限，不要浪费在过别人的生活上。', author: '史蒂夫·乔布斯' },
+  { text: '伟大的事业不是靠力气完成的，而是靠坚持。', author: '塞缪尔·约翰逊' },
+  { text: '种一棵树最好的时间是十年前，其次是现在。', author: '中国谚语' },
+  { text: '在别人恐惧时贪婪，在别人贪婪时恐惧。', author: '沃伦·巴菲特' },
+];
+
+function newQuote() {
+  const q = quotes[Math.floor(Math.random() * quotes.length)];
+  document.getElementById('quoteText').textContent = '「' + q.text + '」';
+  document.getElementById('quoteAuthor').textContent = '— ' + q.author;
+}
+newQuote();
 </script>
 </body>
 </html>
